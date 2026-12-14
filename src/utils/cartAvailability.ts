@@ -1,4 +1,5 @@
 import type { CartItem } from '@/src/context/CartContext';
+import { apiFetch } from './apiClient';
 
 export type BasketAvailabilityStatus =
   | 'ready'
@@ -22,7 +23,7 @@ export type BasketAvailability = {
 
 export async function checkCartAvailability(cartItems: CartItem[]): Promise<BasketAvailability[]> {
   if (cartItems.length === 0) return [];
-  const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/api/orders/cart-status`, {
+  const response = await apiFetch(`${process.env.EXPO_PUBLIC_API_URL}/api/orders/cart-status`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

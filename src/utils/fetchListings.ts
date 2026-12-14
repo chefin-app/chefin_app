@@ -1,3 +1,5 @@
+import { apiFetch } from './apiClient';
+
 export type Listing = {
   id: string;
   cook_id: string;
@@ -21,7 +23,7 @@ export const fetchListings = async ({ query }: { query?: string }): Promise<List
 
   let res: Response;
   try {
-    res = await fetch(url.toString());
+    res = await apiFetch(url.toString());
   } catch {
     throw new Error(
       `Chefin could not reach the backend at ${apiUrl}. On a physical device, use your computer's LAN IP instead of localhost and keep both devices on the same Wi-Fi.`

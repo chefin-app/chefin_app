@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { supabase } from '@/src/utils/supabaseClient';
 import { useAuth } from '@/src/services/auth-context';
 import { formatPersistedRating, formatRating, getRatingSummary } from '@/src/utils/ratings';
+import { apiFetch } from '@/src/utils/apiClient';
 import type { ServiceRegionId } from '@/src/constants/serviceRegions';
 
 export interface FavouriteRestaurant {
@@ -113,7 +114,7 @@ export const FavouritesProvider = ({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (!session?.access_token || !favouriteCookIds) return;
     let cancelled = false;
-    fetch(`${process.env.EXPO_PUBLIC_API_URL}/api/account/favourites/availability`, {
+    apiFetch(`${process.env.EXPO_PUBLIC_API_URL}/api/account/favourites/availability`, {
       headers: { Authorization: `Bearer ${session.access_token}` },
     })
       .then(async response => {

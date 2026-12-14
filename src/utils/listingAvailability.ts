@@ -1,4 +1,5 @@
 import { withDiscoveryTimeout } from './discoveryCache';
+import { apiFetch } from './apiClient';
 import type { Listing } from '@/src/types/models';
 
 export interface AvailabilityRecord {
@@ -446,7 +447,7 @@ export async function fetchAvailabilityRecords(
       withDiscoveryTimeout(async signal => {
         let response: Response;
         try {
-          response = await fetch(`${apiUrl}/api/availability/batch`, {
+          response = await apiFetch(`${apiUrl}/api/availability/batch`, {
             signal,
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

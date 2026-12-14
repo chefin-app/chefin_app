@@ -1,4 +1,5 @@
 import { createDiscoveryCache, withDiscoveryTimeout } from './discoveryCache';
+import { apiFetch } from './apiClient';
 import type { Listing, Profile } from '@/src/types/models';
 
 interface ListingWithProfile extends Listing {
@@ -38,7 +39,7 @@ export const fetchCooks = async ({ query }: { query: string }): Promise<ListingW
     withDiscoveryTimeout(async signal => {
       let response: Response;
       try {
-        response = await fetch(`${apiUrl}/api/listings/all-listings${suffix}`, { signal });
+        response = await apiFetch(`${apiUrl}/api/listings/all-listings${suffix}`, { signal });
       } catch {
         throw new Error(
           `Chefin could not reach the backend at ${apiUrl}. On a physical device, use your computer's LAN IP instead of localhost and keep both devices on the same Wi-Fi.`
@@ -70,7 +71,7 @@ export const fetchNearestCooks = async ({
     withDiscoveryTimeout(async signal => {
       let response: Response;
       try {
-        response = await fetch(`${apiUrl}/api/home/nearest-chefin-listings`, {
+        response = await apiFetch(`${apiUrl}/api/home/nearest-chefin-listings`, {
           signal,
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
