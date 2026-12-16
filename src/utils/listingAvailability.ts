@@ -1,6 +1,7 @@
 import { withDiscoveryTimeout } from './discoveryCache';
 import { apiFetch } from './apiClient';
 import type { Listing } from '@/src/types/models';
+import { isMockMode } from '@/src/mocks/mode';
 
 export interface AvailabilityRecord {
   listing_id?: string;
@@ -435,8 +436,9 @@ export async function fetchAvailabilityRecords(
   const uniqueListingIds = [...new Set(listings.flatMap(getRestaurantListingIds).filter(Boolean))];
   if (uniqueListingIds.length === 0) return [];
 
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
-  if (!apiUrl) throw new Error('The Chefin API URL is not configured.');
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') ?? '';
+  // Sample-data mode answers relative `/api/...` paths locally.
+  if (!apiUrl && !isMockMode) throw new Error('The Chefin API URL is not configured.');
   const chunks: string[][] = [];
   for (let offset = 0; offset < uniqueListingIds.length; offset += 500) {
     chunks.push(uniqueListingIds.slice(offset, offset + 500));

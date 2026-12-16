@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+process.env.EXPO_PUBLIC_USE_MOCKS ??= 'false';
 process.env.EXPO_PUBLIC_SUPABASE_URL ??= 'https://example.supabase.co';
 process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ??= 'test-anon-key';
 

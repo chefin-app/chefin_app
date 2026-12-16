@@ -107,6 +107,7 @@ export class MockQuery implements PromiseLike<QueryResult> {
   private filters: Filter[] = [];
   private sorts: Sort[] = [];
   private max: number | null = null;
+  private offset = 0;
   private operation: 'select' | 'insert' | 'update' | 'delete' | 'upsert' = 'select';
   private payload: MockRow | MockRow[] | null = null;
   private columns = '*';
@@ -239,8 +240,8 @@ export class MockQuery implements PromiseLike<QueryResult> {
   }
 
   range(from: number, to: number): this {
-    this.max = to + 1;
-    this.filters.push({ kind: 'gte', column: '__range_from', value: from });
+    this.offset = Math.max(0, from);
+    this.max = to - from + 1;
     return this;
   }
 
@@ -331,7 +332,6 @@ export class MockQuery implements PromiseLike<QueryResult> {
   private applyFilters(rows: MockRow[]): MockRow[] {
     return rows.filter(row =>
       this.filters.every(filter => {
-        if (filter.column === '__range_from') return true;
         const value = row[filter.column];
         if (filter.kind === 'eq') return value === filter.value;
         if (filter.kind === 'neq') return value !== filter.value;
@@ -355,7 +355,10 @@ export class MockQuery implements PromiseLike<QueryResult> {
       }
       return 0;
     });
-    const limited = this.max == null ? sorted : sorted.slice(0, this.max);
+    const limited =
+      this.max == null
+        ? sorted.slice(this.offset)
+        : sorted.slice(this.offset, this.offset + this.max);
     const count = this.countExact ? rows.length : null;
     if (this.head) return { data: null, error: null, count };
     const projected = limited.map(row => this.project(row, this.table, this.columns));
@@ -379,6 +382,10 @@ export class MockQuery implements PromiseLike<QueryResult> {
         ? rawName.split(':').map(piece => piece.trim())
         : [rawName, rawName];
       const nested = nestedStart === -1 ? null : part.slice(nestedStart + 1, part.lastIndexOf(')'));
+      if (rawName === '*') {
+        Object.assign(result, row);
+        return;
+      }
       const relation = RELATIONS[table]?.[relationName];
       if (!relation || nested == null) {
         result[alias] = row[alias] ?? row[relationName];

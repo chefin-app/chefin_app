@@ -9,7 +9,11 @@ import { useNotifications } from '@/src/context/NotificationsContext';
 interface BottomTabBarCookProps {
   state: any; // Contains info about the current navigation state (active route index)
   descriptors: any; // Contains options for each screen (like the 'title' option we set)
-  navigation: any; // The navigation object to perform navigate actions
+  // Expo Router 57 passes `navigation`; Expo Router 58 passes `emitter` and
+  // `navigateToTab` instead. Support both so the bar works on either SDK.
+  navigation?: any;
+  emitter?: { emit: (event: any) => any };
+  navigateToTab?: (routeKey: string) => void;
 }
 
 // Image imports — only active images now
@@ -21,8 +25,22 @@ const icons: Record<string, string> = {
 };
 
 // its taking 3 props
-const BottomTabBarCook: React.FC<BottomTabBarCookProps> = ({ state, descriptors, navigation }) => {
+const BottomTabBarCook: React.FC<BottomTabBarCookProps> = ({
+  state,
+  descriptors,
+  navigation,
+  emitter,
+  navigateToTab,
+}) => {
   const { unreadCounts } = useNotifications();
+
+  // Emit through whichever API this Expo Router version provides.
+  const emit = (event: any) =>
+    emitter ? emitter.emit(event) : (navigation?.emit(event) ?? { defaultPrevented: false });
+  const goToTab = (route: any) => {
+    if (navigateToTab) navigateToTab(route.key);
+    else navigation?.navigate({ name: route.name, merge: true });
+  };
 
   return (
     // we are creating the horizontal tab bar at the bottom
@@ -52,7 +70,7 @@ const BottomTabBarCook: React.FC<BottomTabBarCookProps> = ({ state, descriptors,
 
         // when we press on the tab
         const onPress = () => {
-          const event = navigation.emit({
+          const event = emit({
             type: 'tabPress',
             target: route.key, // identifying the choesen tab
             canPreventDefault: true, // we can allow others to block this event
@@ -60,13 +78,13 @@ const BottomTabBarCook: React.FC<BottomTabBarCookProps> = ({ state, descriptors,
 
           if (!isFocused && !event.defaultPrevented) {
             // we navigate to that tab
-            navigation.navigate({ name: route.name, merge: true });
+            goToTab(route);
           }
         };
 
         // we have a long press function if user holds the button for a while
         const onLongPress = () => {
-          navigation.emit({
+          emit({
             type: 'tabLongPress',
             target: route.key,
           });

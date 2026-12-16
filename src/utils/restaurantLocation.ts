@@ -1,3 +1,5 @@
+import { isMockMode } from '@/src/mocks/mode';
+
 export interface RestaurantDiscoveryLocationDraft {
   latitude: number;
   longitude: number;
@@ -68,8 +70,8 @@ export async function saveRestaurantDiscoveryLocation(
   location: RestaurantDiscoveryLocationDraft
 ): Promise<void> {
   if (!accessToken) throw new Error('Your session has expired. Please sign in again.');
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
-  if (!apiUrl) throw new Error('The Chefin API URL is not configured.');
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') ?? '';
+  if (!apiUrl && !isMockMode) throw new Error('The Chefin API URL is not configured.');
   let response: Response;
   try {
     response = await fetch(`${apiUrl}/api/account/restaurant-discovery-location`, {

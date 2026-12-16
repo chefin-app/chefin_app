@@ -9,7 +9,11 @@ import { useNotifications } from '@/src/context/NotificationsContext';
 interface BottomTabBarUserProps {
   state: any; // Contains info about the current navigation state (active route home)
   descriptors: any; // Contains options for each screen (like the 'title' option we set)
-  navigation: any; // The navigation object to perform navigate actions
+  // Expo Router 57 passes `navigation`; Expo Router 58 passes `emitter` and
+  // `navigateToTab` instead. Support both so the bar works on either SDK.
+  navigation?: any;
+  emitter?: { emit: (event: any) => any };
+  navigateToTab?: (routeKey: string) => void;
   onSearchDoubleTap?: () => void;
 }
 
@@ -26,10 +30,20 @@ const BottomTabBarUser: React.FC<BottomTabBarUserProps> = ({
   state,
   descriptors,
   navigation,
+  emitter,
+  navigateToTab,
   onSearchDoubleTap,
 }) => {
   const lastSearchPressRef = useRef(0);
   const { unreadCounts } = useNotifications();
+
+  // Emit through whichever API this Expo Router version provides.
+  const emit = (event: any) =>
+    emitter ? emitter.emit(event) : (navigation?.emit(event) ?? { defaultPrevented: false });
+  const goToTab = (route: any) => {
+    if (navigateToTab) navigateToTab(route.key);
+    else navigation?.navigate({ name: route.name, merge: true });
+  };
 
   return (
     // we are creating the horizontal tab bar at the bottom
@@ -64,7 +78,7 @@ const BottomTabBarUser: React.FC<BottomTabBarUserProps> = ({
             route.name === 'search' && now - lastSearchPressRef.current <= 450;
           lastSearchPressRef.current = route.name === 'search' ? now : 0;
 
-          const event = navigation.emit({
+          const event = emit({
             type: 'tabPress',
             target: route.key, // identifying the choesen tab
             canPreventDefault: true, // we can allow others to block this event
@@ -72,7 +86,7 @@ const BottomTabBarUser: React.FC<BottomTabBarUserProps> = ({
 
           if (!isFocused && !event.defaultPrevented) {
             // we navigate to that tab
-            navigation.navigate({ name: route.name, merge: true });
+            goToTab(route);
           }
 
           if (isSearchDoubleTap && !event.defaultPrevented) {
@@ -82,7 +96,7 @@ const BottomTabBarUser: React.FC<BottomTabBarUserProps> = ({
 
         // we have a long press function if user holds the button for a while
         const onLongPress = () => {
-          navigation.emit({
+          emit({
             type: 'tabLongPress',
             target: route.key,
           });

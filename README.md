@@ -16,10 +16,22 @@
 
 ## Presenting the POC
 
-Run `npm start` to open the app on sample data, with no backend or database.
-`npm run start:poc` (or `npm run start:poc -- --web`) is the same sample data in a
-minified bundle. It still uses the local Expo server; it is not an installable
-release. Use `npm run start:live` when you want the real backend again.
+Sample-data mode is the default: `npm start`, `npm run ios`, `npm run android`,
+`npm run web` and a plain `npx expo start` all open the app on local sample data
+with no backend server and no Supabase project. `npm run start:poc` (or
+`npm run start:poc -- --web`) is the same sample data in a minified bundle. It
+still uses the local Expo server; it is not an installable release.
+
+Only `npm run start:live` (which sets `EXPO_PUBLIC_USE_MOCKS=false`) talks to the
+real backend and Supabase. `EXPO_PUBLIC_API_URL` must still be set in `.env`
+because screens build their request URLs from it; in sample-data mode the host
+is never contacted. Expo inlines `EXPO_PUBLIC_*` values at bundle time, so after
+changing one restart with `npx expo start --clear`.
+
+In sample-data mode every `/api/...` request is answered by `src/mocks/api.ts`
+and every Supabase query by `src/mocks/db.ts` over the rows in
+`src/mocks/fixtures.ts`. A read that has no sample handler returns 404 and logs
+`[mocks] No sample handler for ...` so the gap is easy to spot.
 
 Discovery reads share concurrent requests and reuse results in memory for 30
 seconds. Home keeps content visible on refresh and renders only nearby feed

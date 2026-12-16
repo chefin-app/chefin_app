@@ -1,4 +1,5 @@
 import { MockDb, type MockRow } from '@/src/mocks/db';
+import { FOOD_SAFETY_WAIVER_VERSION } from '@/src/constants/foodSafetyWaiver';
 
 export const DEMO_USER_ID = '11111111-1111-4111-8111-111111111111';
 export const DEMO_PROFILE_ID = '22222222-2222-4222-8222-222222222222';
@@ -14,9 +15,27 @@ export const WONTON_ID = '66666666-6666-4666-8666-666666666663';
 export const SATAY_ID = '66666666-6666-4666-8666-666666666664';
 export const KUIH_ID = '66666666-6666-4666-8666-666666666665';
 
+/** Daniel's pending order at Aisha's Kitchen (the demo cook's incoming order). */
 export const INCOMING_ORDER_ID = '77777777-7777-4777-8777-777777777771';
+/** Aisha's confirmed order at Mei's Noodles (the demo customer's active order). */
 export const ACTIVE_ORDER_ID = '77777777-7777-4777-8777-777777777772';
+/** Aisha's completed order at Siti's Sweets, inside the refund window. */
 export const COMPLETED_ORDER_ID = '77777777-7777-4777-8777-777777777773';
+/** Aisha's order at Pak Din's Grill that is ready for pickup (shows the pickup PIN). */
+export const READY_ORDER_ID = '77777777-7777-4777-8777-777777777778';
+/** Daniel's orders at Aisha's Kitchen in each cook-side tab. */
+export const COOK_CONFIRMED_ORDER_ID = '77777777-7777-4777-8777-777777777774';
+export const COOK_READY_ORDER_ID = '77777777-7777-4777-8777-777777777775';
+export const COOK_COMPLETED_ORDER_ID = '77777777-7777-4777-8777-777777777776';
+export const COOK_UNREVIEWED_ORDER_ID = '77777777-7777-4777-8777-777777777777';
+
+export const SPICE_GROUP_ID = 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1';
+export const MILD_OPTION_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1';
+export const EXTRA_SAMBAL_OPTION_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2';
+export const WEEKDAY_LUNCH_SCHEDULE_ID = '14141414-1414-4141-8141-141414141411';
+
+/** Customers may ask for a refund review this long after an order completes. */
+export const REFUND_WINDOW_MINUTES = 120;
 
 const FOOD = {
   nasi: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=80',
@@ -49,6 +68,12 @@ export const malaysiaDateKey = (offsetDays = 0): string => {
 const hoursFromNow = (hours: number): string =>
   new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
 
+const daysAgo = (days: number, hour = 12): string => {
+  const date = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  date.setUTCHours(hour - 8, 0, 0, 0);
+  return date.toISOString();
+};
+
 const windowFor = (listingId: string, offsetDays: number): MockRow => {
   const date = malaysiaDateKey(offsetDays);
   return {
@@ -66,18 +91,30 @@ const windowFor = (listingId: string, offsetDays: number): MockRow => {
 const profile = (row: MockRow): MockRow => ({
   onboarding_completed: true,
   account_status: 'active',
+  suspension_reason: null,
+  suspension_ends_at: null,
   is_verified: true,
+  verification_tier: 1,
+  hosting_type: 'private',
   store_status: 'open',
   store_busy_prep_minutes: 15,
   store_paused_until: null,
   has_food_safety_license: true,
   phone_number: '+60123456789',
   bio: 'Home cooking from a verified Chefin cook.',
+  address_flat: null,
+  address_property_name: null,
+  address_street: 'Jalan Maarof 12',
   address_locality: 'Bangsar',
   address_town: 'Kuala Lumpur',
   address_postcode: '59100',
+  address_country: 'Malaysia',
+  bank_name: 'Maybank',
+  bank_account_name: null,
+  bank_account_number: '112233445566',
   free_delivery_threshold: 40,
   created_at: '2026-01-12T02:00:00.000Z',
+  updated_at: '2026-10-01T02:00:00.000Z',
   ...row,
 });
 
@@ -93,6 +130,47 @@ const dish = (row: MockRow): MockRow => ({
   ...row,
 });
 
+const order = (row: MockRow): MockRow => ({
+  customer_note: null,
+  selected_options: [],
+  fulfillment_type: 'pickup',
+  payment_status: 'pending',
+  cancelled_by: null,
+  cancellation_reason: null,
+  cancelled_at: null,
+  completed_at: null,
+  proof_of_prep_url: null,
+  delivery_job_id: null,
+  created_at: new Date().toISOString(),
+  ...row,
+  checkout_id: row.checkout_id ?? row.id,
+});
+
+const payment = (row: MockRow): MockRow => ({
+  qr_image: null,
+  reference: null,
+  accepted_at: null,
+  deadline: null,
+  confirmed_at: null,
+  ...row,
+});
+
+const mildSelection = [
+  {
+    groupId: SPICE_GROUP_ID,
+    groupName: 'Spice level',
+    options: [{ optionId: MILD_OPTION_ID, optionName: 'Mild', priceDelta: 0 }],
+  },
+];
+
+const extraSambalSelection = [
+  {
+    groupId: SPICE_GROUP_ID,
+    groupName: 'Spice level',
+    options: [{ optionId: EXTRA_SAMBAL_OPTION_ID, optionName: 'Extra sambal', priceDelta: 2 }],
+  },
+];
+
 export const createMockTables = (): Record<string, MockRow[]> => {
   const today = malaysiaDateKey(0);
   const profiles: MockRow[] = [
@@ -103,6 +181,7 @@ export const createMockTables = (): Record<string, MockRow[]> => {
       restaurant_name: "Aisha's Kitchen",
       profile_image: FOOD.aisha,
       bio: 'Nasi lemak and ayam goreng from a home kitchen in Bangsar.',
+      bank_account_name: 'Aisha Rahman',
     }),
     profile({
       id: DANIEL_PROFILE_ID,
@@ -111,7 +190,15 @@ export const createMockTables = (): Record<string, MockRow[]> => {
       restaurant_name: null,
       profile_image: null,
       bio: null,
+      hosting_type: null,
       has_food_safety_license: false,
+      phone_number: '+60198765432',
+      address_street: 'Jalan Kiara 3',
+      address_locality: 'Mont Kiara',
+      address_postcode: '50480',
+      bank_name: null,
+      bank_account_number: null,
+      verification_tier: 0,
     }),
     profile({
       id: MEI_PROFILE_ID,
@@ -120,7 +207,12 @@ export const createMockTables = (): Record<string, MockRow[]> => {
       restaurant_name: "Mei's Noodles",
       profile_image: FOOD.mei,
       bio: 'Family wonton noodles, made to order.',
+      phone_number: '+60122223333',
+      address_street: 'Jalan SS2/24',
       address_locality: 'Petaling Jaya',
+      address_town: 'Selangor',
+      address_postcode: '47300',
+      bank_account_name: 'Tan Mei Ling',
     }),
     profile({
       id: PAKDIN_PROFILE_ID,
@@ -129,7 +221,12 @@ export const createMockTables = (): Record<string, MockRow[]> => {
       restaurant_name: "Pak Din's Grill",
       profile_image: FOOD.pakdin,
       bio: 'Satay and grilled chicken, weekends and weeknights.',
+      phone_number: '+60133334444',
+      address_street: 'Jalan Plumbum 7/101',
       address_locality: 'Shah Alam',
+      address_town: 'Selangor',
+      address_postcode: '40000',
+      bank_account_name: 'Shamsudin Ahmad',
     }),
     profile({
       id: SITI_PROFILE_ID,
@@ -138,7 +235,12 @@ export const createMockTables = (): Record<string, MockRow[]> => {
       restaurant_name: "Siti's Sweets",
       profile_image: FOOD.siti,
       bio: 'Kuih and cakes baked the same day.',
+      phone_number: '+60144445555',
+      address_street: 'Jalan Ampang Utama 1',
       address_locality: 'Ampang',
+      address_town: 'Selangor',
+      address_postcode: '68000',
+      bank_account_name: 'Siti Aminah Yusof',
     }),
   ];
 
@@ -221,7 +323,7 @@ export const createMockTables = (): Record<string, MockRow[]> => {
       order_id: COMPLETED_ORDER_ID,
       rating: 5,
       comment: 'Fresh and not too sweet.',
-      created_at: '2026-09-20T04:00:00.000Z',
+      created_at: hoursFromNow(-1),
     },
     {
       id: '88888888-8888-4888-8888-888888888884',
@@ -232,12 +334,21 @@ export const createMockTables = (): Record<string, MockRow[]> => {
       comment: 'Peanut sauce was rich.',
       created_at: '2026-08-18T04:00:00.000Z',
     },
+    {
+      id: '88888888-8888-4888-8888-888888888885',
+      customer_id: DANIEL_PROFILE_ID,
+      listing_id: NASI_LEMAK_ID,
+      order_id: COOK_COMPLETED_ORDER_ID,
+      rating: 5,
+      comment: 'Generous portion and still warm at pickup.',
+      created_at: daysAgo(3, 14),
+    },
   ];
 
   const pickupSoon = hoursFromNow(2);
   const pickupEnd = hoursFromNow(2.5);
   const orders: MockRow[] = [
-    {
+    order({
       id: INCOMING_ORDER_ID,
       customer_id: DANIEL_PROFILE_ID,
       listing_id: NASI_LEMAK_ID,
@@ -247,14 +358,10 @@ export const createMockTables = (): Record<string, MockRow[]> => {
       pickup_time: pickupSoon,
       pickup_window_end: pickupEnd,
       customer_note: 'Less spicy if possible.',
-      selected_options: [],
-      fulfillment_type: 'pickup',
+      selected_options: mildSelection,
       status: 'pending',
-      payment_status: 'pending',
-      created_at: new Date().toISOString(),
-      checkout_id: INCOMING_ORDER_ID,
-    },
-    {
+    }),
+    order({
       id: ACTIVE_ORDER_ID,
       customer_id: DEMO_PROFILE_ID,
       listing_id: WONTON_ID,
@@ -263,32 +370,169 @@ export const createMockTables = (): Record<string, MockRow[]> => {
       scheduled_date: today,
       pickup_time: pickupSoon,
       pickup_window_end: pickupEnd,
-      customer_note: null,
-      selected_options: [],
-      fulfillment_type: 'pickup',
       status: 'confirmed',
-      payment_status: 'pending',
-      created_at: new Date().toISOString(),
-      checkout_id: ACTIVE_ORDER_ID,
-    },
-    {
+    }),
+    order({
       id: COMPLETED_ORDER_ID,
       customer_id: DEMO_PROFILE_ID,
       listing_id: KUIH_ID,
       quantity: 1,
       total_price: 18,
-      scheduled_date: malaysiaDateKey(-10),
-      pickup_time: '2026-09-20T04:00:00.000Z',
-      pickup_window_end: '2026-09-20T05:00:00.000Z',
-      customer_note: null,
-      selected_options: [],
-      fulfillment_type: 'pickup',
+      scheduled_date: today,
+      pickup_time: hoursFromNow(-2),
+      pickup_window_end: hoursFromNow(-1.5),
       status: 'completed',
       payment_status: 'paid',
-      completed_at: '2026-09-20T05:10:00.000Z',
-      created_at: '2026-09-20T02:00:00.000Z',
-      checkout_id: COMPLETED_ORDER_ID,
-    },
+      completed_at: hoursFromNow(-1.5),
+      created_at: hoursFromNow(-4),
+    }),
+    order({
+      id: READY_ORDER_ID,
+      customer_id: DEMO_PROFILE_ID,
+      listing_id: SATAY_ID,
+      quantity: 1,
+      total_price: 16,
+      scheduled_date: today,
+      pickup_time: hoursFromNow(1),
+      pickup_window_end: hoursFromNow(1.5),
+      status: 'ready',
+      payment_status: 'paid',
+      created_at: hoursFromNow(-2),
+    }),
+    order({
+      id: COOK_CONFIRMED_ORDER_ID,
+      customer_id: DANIEL_PROFILE_ID,
+      listing_id: AYAM_ID,
+      quantity: 1,
+      total_price: 12,
+      scheduled_date: today,
+      pickup_time: hoursFromNow(3),
+      pickup_window_end: hoursFromNow(3.5),
+      customer_note: 'Extra rice if you can.',
+      status: 'confirmed',
+      created_at: hoursFromNow(-1),
+    }),
+    order({
+      id: COOK_READY_ORDER_ID,
+      customer_id: DANIEL_PROFILE_ID,
+      listing_id: NASI_LEMAK_ID,
+      quantity: 1,
+      total_price: 14,
+      scheduled_date: today,
+      pickup_time: hoursFromNow(1),
+      pickup_window_end: hoursFromNow(1.5),
+      selected_options: mildSelection,
+      status: 'ready',
+      payment_status: 'paid',
+      created_at: hoursFromNow(-3),
+    }),
+    order({
+      id: COOK_COMPLETED_ORDER_ID,
+      customer_id: DANIEL_PROFILE_ID,
+      listing_id: NASI_LEMAK_ID,
+      quantity: 2,
+      total_price: 32,
+      scheduled_date: malaysiaDateKey(-3),
+      pickup_time: daysAgo(3, 12),
+      pickup_window_end: daysAgo(3, 13),
+      selected_options: extraSambalSelection,
+      status: 'completed',
+      payment_status: 'paid',
+      completed_at: daysAgo(3, 13),
+      created_at: daysAgo(3, 9),
+    }),
+    order({
+      id: COOK_UNREVIEWED_ORDER_ID,
+      customer_id: DANIEL_PROFILE_ID,
+      listing_id: AYAM_ID,
+      quantity: 1,
+      total_price: 12,
+      scheduled_date: malaysiaDateKey(-6),
+      pickup_time: daysAgo(6, 18),
+      pickup_window_end: daysAgo(6, 19),
+      status: 'completed',
+      payment_status: 'paid',
+      completed_at: daysAgo(6, 19),
+      created_at: daysAgo(6, 15),
+    }),
+  ];
+
+  const directPayments: MockRow[] = [
+    payment({
+      order_id: INCOMING_ORDER_ID,
+      method: 'cook_qr',
+      state: 'awaiting_acceptance',
+      amount: 28,
+      recipient_name: 'Aisha Rahman',
+      qr_image: FOOD.nasi,
+    }),
+    payment({
+      order_id: ACTIVE_ORDER_ID,
+      method: 'pay_on_collection',
+      state: 'due_on_collection',
+      amount: 13,
+      recipient_name: 'Mei Tan',
+      accepted_at: hoursFromNow(-0.5),
+    }),
+    payment({
+      order_id: COMPLETED_ORDER_ID,
+      method: 'pay_on_collection',
+      state: 'confirmed',
+      amount: 18,
+      recipient_name: 'Siti Aminah',
+      accepted_at: hoursFromNow(-3.5),
+      confirmed_at: hoursFromNow(-1.5),
+    }),
+    payment({
+      order_id: READY_ORDER_ID,
+      method: 'cook_qr',
+      state: 'confirmed',
+      amount: 16,
+      recipient_name: 'Pak Din',
+      qr_image: FOOD.satay,
+      reference: 'DUITNOW-77410',
+      accepted_at: hoursFromNow(-1.75),
+      confirmed_at: hoursFromNow(-1.5),
+    }),
+    payment({
+      order_id: COOK_CONFIRMED_ORDER_ID,
+      method: 'pay_on_collection',
+      state: 'due_on_collection',
+      amount: 12,
+      recipient_name: 'Aisha Rahman',
+      accepted_at: hoursFromNow(-0.75),
+    }),
+    payment({
+      order_id: COOK_READY_ORDER_ID,
+      method: 'cook_qr',
+      state: 'confirmed',
+      amount: 14,
+      recipient_name: 'Aisha Rahman',
+      qr_image: FOOD.nasi,
+      reference: 'DUITNOW-48213',
+      accepted_at: hoursFromNow(-2.5),
+      confirmed_at: hoursFromNow(-2),
+    }),
+    payment({
+      order_id: COOK_COMPLETED_ORDER_ID,
+      method: 'cook_qr',
+      state: 'confirmed',
+      amount: 32,
+      recipient_name: 'Aisha Rahman',
+      qr_image: FOOD.nasi,
+      reference: 'DUITNOW-31977',
+      accepted_at: daysAgo(3, 9),
+      confirmed_at: daysAgo(3, 10),
+    }),
+    payment({
+      order_id: COOK_UNREVIEWED_ORDER_ID,
+      method: 'pay_on_collection',
+      state: 'confirmed',
+      amount: 12,
+      recipient_name: 'Aisha Rahman',
+      accepted_at: daysAgo(6, 15),
+      confirmed_at: daysAgo(6, 19),
+    }),
   ];
 
   return {
@@ -305,7 +549,7 @@ export const createMockTables = (): Record<string, MockRow[]> => {
         type: 'new_order',
         title: 'New order',
         body: 'Daniel ordered 2 nasi lemak ayam.',
-        data: { orderId: INCOMING_ORDER_ID },
+        data: { orderId: INCOMING_ORDER_ID, order_id: INCOMING_ORDER_ID },
         read: false,
         created_at: new Date().toISOString(),
       },
@@ -316,9 +560,20 @@ export const createMockTables = (): Record<string, MockRow[]> => {
         type: 'order_confirmed',
         title: 'Order confirmed',
         body: 'Mei accepted your wonton mee.',
-        data: { orderId: ACTIVE_ORDER_ID },
+        data: { orderId: ACTIVE_ORDER_ID, order_id: ACTIVE_ORDER_ID },
         read: false,
-        created_at: new Date().toISOString(),
+        created_at: hoursFromNow(-0.5),
+      },
+      {
+        id: '99999999-9999-4999-8999-999999999993',
+        user_id: DEMO_USER_ID,
+        recipient_role: 'customer',
+        type: 'order_ready',
+        title: 'Order ready',
+        body: "Your chicken satay is ready for pickup at Pak Din's Grill.",
+        data: { orderId: READY_ORDER_ID, order_id: READY_ORDER_ID },
+        read: false,
+        created_at: hoursFromNow(-0.25),
       },
     ],
     favourites: [
@@ -338,6 +593,32 @@ export const createMockTables = (): Record<string, MockRow[]> => {
       windowFor(String(listing.id), 0),
       windowFor(String(listing.id), 1),
     ]),
+    listing_availability_settings: listings.map(listing => ({
+      listing_id: listing.id,
+      enabled: true,
+      available_today: true,
+      daily_stock_limit: 20,
+      selling_schedule_id: listing.id === AYAM_ID ? WEEKDAY_LUNCH_SCHEDULE_ID : null,
+    })),
+    selling_schedules: [
+      {
+        id: WEEKDAY_LUNCH_SCHEDULE_ID,
+        cook_id: DEMO_PROFILE_ID,
+        name: 'Weekday lunch',
+        specific_dates: false,
+        starts_on: null,
+        ends_on: null,
+        windows: [1, 2, 3, 4, 5].map(isoWeekday => ({
+          id: `${WEEKDAY_LUNCH_SCHEDULE_ID}-${isoWeekday}`,
+          isoWeekday,
+          allDay: false,
+          opensAt: '11:00',
+          closesAt: '14:00',
+        })),
+        created_at: '2026-03-01T02:00:00.000Z',
+      },
+    ],
+    special_hours: [],
     cook_applications: [
       {
         id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
@@ -358,6 +639,7 @@ export const createMockTables = (): Record<string, MockRow[]> => {
       { id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1', user_id: DEMO_USER_ID, role: 'cook' },
       { id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc2', user_id: DEMO_USER_ID, role: 'customer' },
       { id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc3', user_id: DEMO_USER_ID, role: 'admin' },
+      { id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc4', user_id: DANIEL_USER_ID, role: 'customer' },
     ],
     cook_payment_settings: [
       DEMO_PROFILE_ID,
@@ -371,30 +653,35 @@ export const createMockTables = (): Record<string, MockRow[]> => {
       recipient_name: profiles.find(item => item.id === cookId)?.full_name,
       qr_image: FOOD.nasi,
     })),
-    direct_payments: [
+    direct_payments: directPayments,
+    pickup_handoffs: [],
+    refund_requests: [],
+    reports: [],
+    order_disputes: [],
+    customer_reviews: [
       {
-        order_id: INCOMING_ORDER_ID,
-        method: 'cook_qr',
-        state: 'awaiting_acceptance',
-        amount: 28,
-        recipient_name: 'Aisha Rahman',
-        qr_image: FOOD.nasi,
-        reference: null,
-        accepted_at: null,
-        deadline: null,
-        confirmed_at: null,
+        id: '15151515-1515-4151-8151-151515151511',
+        order_id: COOK_COMPLETED_ORDER_ID,
+        cook_id: DEMO_PROFILE_ID,
+        customer_id: DANIEL_PROFILE_ID,
+        punctuality_rating: 5,
+        communication_rating: 4,
+        handover_rating: 5,
+        tags: ['on_time', 'clear_communication'],
+        comment: 'Arrived on time and was friendly at the door.',
+        created_at: daysAgo(3, 14),
       },
       {
-        order_id: ACTIVE_ORDER_ID,
-        method: 'pay_on_collection',
-        state: 'due_on_collection',
-        amount: 13,
-        recipient_name: 'Mei Tan',
-        qr_image: null,
-        reference: null,
-        accepted_at: new Date().toISOString(),
-        deadline: null,
-        confirmed_at: null,
+        id: '15151515-1515-4151-8151-151515151512',
+        order_id: COMPLETED_ORDER_ID,
+        cook_id: SITI_PROFILE_ID,
+        customer_id: DEMO_PROFILE_ID,
+        punctuality_rating: 5,
+        communication_rating: 5,
+        handover_rating: 4,
+        tags: ['on_time'],
+        comment: 'Punctual and polite.',
+        created_at: hoursFromNow(-1),
       },
     ],
     customer_location_preferences: [
@@ -412,7 +699,7 @@ export const createMockTables = (): Record<string, MockRow[]> => {
     customer_delivery_addresses: [],
     menu_option_groups: [
       {
-        id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+        id: SPICE_GROUP_ID,
         cook_id: DEMO_PROFILE_ID,
         name: 'Spice level',
         selection_type: 'single',
@@ -425,20 +712,22 @@ export const createMockTables = (): Record<string, MockRow[]> => {
     ],
     menu_options: [
       {
-        id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
-        group_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+        id: MILD_OPTION_ID,
+        group_id: SPICE_GROUP_ID,
         name: 'Mild',
         price_delta: 0,
         is_available: true,
+        availability_status: 'in_stock',
         sort_order: 1,
         archived_at: null,
       },
       {
-        id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
-        group_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+        id: EXTRA_SAMBAL_OPTION_ID,
+        group_id: SPICE_GROUP_ID,
         name: 'Extra sambal',
         price_delta: 2,
         is_available: true,
+        availability_status: 'in_stock',
         sort_order: 2,
         archived_at: null,
       },
@@ -446,7 +735,7 @@ export const createMockTables = (): Record<string, MockRow[]> => {
     listing_option_groups: [
       {
         id: 'ffffffff-ffff-4fff-8fff-fffffffffff1',
-        group_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+        group_id: SPICE_GROUP_ID,
         listing_id: NASI_LEMAK_ID,
         sort_order: 1,
       },
@@ -457,15 +746,32 @@ export const createMockTables = (): Record<string, MockRow[]> => {
         user_id: DEMO_USER_ID,
         doc_type: 'food_handler_certificate',
         status: 'approved',
+        storage_path: 'mock/food-handler-certificate.pdf',
+        reviewer_note: null,
+        submitted_at: '2026-01-10T02:00:00.000Z',
+        reviewed_at: '2026-01-11T02:00:00.000Z',
       },
       {
         id: '12121212-1212-4212-8212-121212121213',
         user_id: DEMO_USER_ID,
         doc_type: 'fosim_registration',
         status: 'approved',
+        storage_path: 'mock/fosim-registration.pdf',
+        reviewer_note: null,
+        submitted_at: '2026-01-10T02:00:00.000Z',
+        reviewed_at: '2026-01-11T02:00:00.000Z',
       },
     ],
-    cook_compliance_acceptances: [],
+    cook_compliance_acceptances: [
+      {
+        id: '16161616-1616-4161-8161-161616161611',
+        user_id: DEMO_USER_ID,
+        clause_version: FOOD_SAFETY_WAIVER_VERSION,
+        source: 'start_restaurant',
+        accepted_at: '2026-01-10T02:00:00.000Z',
+        created_at: '2026-01-10T02:00:00.000Z',
+      },
+    ],
     restaurant_opening_hours: [1, 2, 3, 4, 5, 6, 7].map(day => ({
       id: `13131313-1313-4131-8131-13131313113${day}`,
       cook_id: DEMO_PROFILE_ID,

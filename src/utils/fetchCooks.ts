@@ -1,6 +1,7 @@
 import { createDiscoveryCache, withDiscoveryTimeout } from './discoveryCache';
 import { apiFetch } from './apiClient';
 import type { Listing, Profile } from '@/src/types/models';
+import { isMockMode } from '@/src/mocks/mode';
 
 interface ListingWithProfile extends Listing {
   profiles: Profile;
@@ -10,7 +11,11 @@ const cachedListings = createDiscoveryCache<ListingWithProfile[]>();
 
 const getApiUrl = (): string => {
   const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
-  if (!apiUrl) throw new Error('The Chefin API URL is not configured.');
+  if (!apiUrl) {
+    // Sample-data mode answers relative `/api/...` paths locally.
+    if (isMockMode) return '';
+    throw new Error('The Chefin API URL is not configured.');
+  }
   return apiUrl;
 };
 

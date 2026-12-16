@@ -1,8 +1,12 @@
 import { handleMockRequest } from '@/src/mocks/api';
+import { handleMockGeocode } from '@/src/mocks/geocode';
 
 let installed = false;
 
-/** Answers `/api/...` calls locally. Image and map requests still use the network. */
+/**
+ * Answers `/api/...` calls and Nominatim address searches locally. Images,
+ * maps, and local file reads (`fetch(asset.uri)`) still use the real fetch.
+ */
 export const installMockFetch = (): void => {
   if (installed || typeof globalThis.fetch !== 'function') return;
   installed = true;
@@ -12,6 +16,9 @@ export const installMockFetch = (): void => {
       typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     if (url.includes('/api/')) {
       return handleMockRequest(url, init) as unknown as Response;
+    }
+    if (url.includes('nominatim.openstreetmap.org')) {
+      return handleMockGeocode(url) as unknown as Response;
     }
     return originalFetch(input, init);
   }) as typeof fetch;

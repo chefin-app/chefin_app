@@ -31,6 +31,7 @@ import type {
   PaymentManagementResponse,
   PaymentManagementSort,
 } from './types';
+import { isMockMode } from '@/src/mocks/mode';
 
 export class AdminApiError extends Error {
   constructor(
@@ -43,7 +44,11 @@ export class AdminApiError extends Error {
 
 const getApiUrl = (): string => {
   const value = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
-  if (!value) throw new AdminApiError('The admin API URL is not configured.', 0);
+  if (!value) {
+    // Sample-data mode answers relative `/api/...` paths locally.
+    if (isMockMode) return '';
+    throw new AdminApiError('The admin API URL is not configured.', 0);
+  }
   return value;
 };
 

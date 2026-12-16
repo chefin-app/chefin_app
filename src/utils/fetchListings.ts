@@ -1,4 +1,5 @@
 import { apiFetch } from './apiClient';
+import { isMockMode } from '@/src/mocks/mode';
 
 export type Listing = {
   id: string;
@@ -14,8 +15,10 @@ export type Listing = {
 };
 
 export const fetchListings = async ({ query }: { query?: string }): Promise<Listing[]> => {
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
-  if (!apiUrl) throw new Error('The Chefin API URL is not configured.');
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') || 'http://127.0.0.1:8000';
+  if (!process.env.EXPO_PUBLIC_API_URL && !isMockMode) {
+    throw new Error('The Chefin API URL is not configured.');
+  }
   const url = new URL(`${apiUrl}/api/listings`);
   if (query && query.trim() !== '') {
     url.searchParams.append('query', query);

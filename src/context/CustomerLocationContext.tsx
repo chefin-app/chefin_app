@@ -20,6 +20,7 @@ import {
   type ServiceRegion,
   type ServiceRegionId,
 } from '@/src/constants/serviceRegions';
+import { isMockMode } from '@/src/mocks/mode';
 
 export type CustomerLocationSource = 'device' | 'manual';
 
@@ -179,7 +180,11 @@ export const formatCustomerOrderTime = (preference: CustomerOrderTimePreference)
 
 const getApiUrl = (): string => {
   const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
-  if (!apiUrl) throw new Error('The Chefin API URL is not configured.');
+  if (!apiUrl) {
+    // Sample-data mode answers relative `/api/...` paths locally.
+    if (isMockMode) return '';
+    throw new Error('The Chefin API URL is not configured.');
+  }
   return apiUrl;
 };
 
